@@ -28,7 +28,7 @@ node tests/test-browser.mjs '/Applications/Google Chrome.app/Contents/MacOS/Goog
 
 最初の2つはブラウザ不要。ブラウザ試験は一時プロファイルで起動し、コピーした manifest の対象だけをループバックに変更する。模擬ページが拡張ボタンを押し、連続再生パラメータとオン状態を確認する。既定は直接経路、--fallback は標準連続再生からの選択。抽選結果と視聴位置の一致も検査する。Chrome は一時プロファイル専用の開発者向けパイプで読み込む。実サイトへのアクセスや動画再生は行わない。
 
-[設計・検証記録・移行と公開の手順](docs/HANDOFF.md)
+[更新履歴](CHANGELOG.md) · [設計・検証記録・移行と公開の手順](docs/HANDOFF.md)
 
 ### 0.4.2 の交差矢印の確認
 
