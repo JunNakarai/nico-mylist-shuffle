@@ -20,10 +20,12 @@ Node.js 23.11.0 で確認。追加パッケージ不要。リポジトリ直下�
 node --check shuffle.js
 node test-fixture.mjs
 node test-browser.mjs
-# Chrome での比較用
+node test-browser.mjs --fallback
+# Google Chrome
 node test-browser.mjs '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+node test-browser.mjs '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --fallback
 ```
 
-最初の2つはブラウザ不要。後半は一時プロファイルで起動し、コピーした manifest の対象だけをループバックに変更する。模擬ページが拡張ボタンを押し、連続再生パラメータとオン状態を確認する。実サイトへのアクセスや動画再生は行わない。
+最初の2つはブラウザ不要。ブラウザ試験は一時プロファイルで起動し、コピーした manifest の対象だけをループバックに変更する。模擬ページが拡張ボタンを押し、連続再生パラメータとオン状態を確認する。既定は直接経路、--fallback は標準連続再生からの選択。抽選結果と視聴位置の一致も検査する。Chrome は一時プロファイル専用の開発者向けパイプで読み込む。実サイトへのアクセスや動画再生は行わない。
 
 [設計・検証記録・移行と公開の手順](HANDOFF.md)

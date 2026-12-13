@@ -5,22 +5,66 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
+const chrome=process.argv[2]?.endsWith('/Google Chrome');
+const fallback=process.argv.includes('--fallback');
 let child,timer,done;
+let stage='拡張読み込み';
+// 一時プロファイルの子プロセスとだけ通信する。デバッグ用ポートは開かない。
+function installAndOpen(proc,path,url){
+ return new Promise((resolve,reject)=>{
+   const input=proc.stdio[3];
+   const send=(id,method,params)=>input.write(JSON.stringify({id,method,params})+'\0');
+   input.on('error',reject);
+   let buffer='';
+   proc.stdio[4].setEncoding('utf8').on('data',chunk=>{
+     buffer+=chunk;
+     while(buffer.includes('\0')){
+       const end=buffer.indexOf('\0');
+       const msg=JSON.parse(buffer.slice(0,end));
+       buffer=buffer.slice(end+1);
+       if(msg.error)return reject(Error(msg.error.message));
+       if(msg.id===1){
+         if(!msg.result.id)return reject(Error('拡張IDなし'));
+         console.log('Chrome 拡張登録成功');
+         stage='一覧表示';
+         send(2,'Target.createTarget',{url});
+       }
+       if(msg.id===2)resolve();
+     }
+   });
+   send(1,'Extensions.loadUnpacked',{path});
+ });
+}
 const success=new Promise(resolve=>done=resolve);
-const browser=process.argv[2] || '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
+const browser=process.argv.slice(2).find(arg=>!arg.startsWith('--')) || '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
 const dir=mkdtempSync(join(tmpdir(),'shuffle-test-'));
 const server=createServer((req,res)=>{
- if(req.url==='/success'){done();res.end();return;}
+ if(/^\/success\/sm[123]$/.test(req.url)){console.log('選択確認',req.url);done();res.end();return;}
  console.log(req.url);
  res.setHeader('Content-Type','text/html; charset=utf-8');
  const list=req.url.startsWith('/mylist/');
+ if(list)stage='拡張ボタンからの遷移';
+ else if(req.url.startsWith('/watch/'))stage='シャッフルのオン';
  const rows=[1,2,3].map(i=>`<a href="/watch/sm${i}">テスト動画${i}</a>`).join(' ');
  res.end(`<!doctype html><main><h1>テスト一覧</h1>${rows}
- ${list?'<a href="/watch/sm1?continuous=1&playlist=demo">連続再生</a>':
+ ${list&&fallback?'<button onclick="location.href=\'/watch/sm1?continuous=1&playlist=demo\'">連続再生</button>':list?'<a href="/watch/sm1?continuous=1&playlist=demo">連続再生</a>':
  '<span>マイリスト 3件</span><button aria-pressed="false" onclick="this.setAttribute(\'aria-pressed\',\'true\')">シャッフル</button>'}</main>
  <script>
+ const key='nico-native-shuffle-request-v4';
+ if(!${list}){
+   const request=JSON.parse(sessionStorage.getItem(key));
+   if(!request || request.direct!==${!fallback})throw Error('経路不一致');
+   if(${fallback} && location.pathname!=='/watch/sm1')throw Error('開始位置不一致');
+   for(const row of document.querySelectorAll('main a')){
+     row.onclick=e=>{
+       e.preventDefault();
+       history.replaceState(null,'',row.pathname+location.search);
+     };
+   }
+   sessionStorage.expected=request.pick;
+ }
  const timer=setInterval(()=>{
- if(document.querySelector('[aria-pressed="true"]') && location.search==='?continuous=1&playlist=demo'){clearInterval(timer);fetch('/success');return}
+ if(location.pathname==='/watch/'+sessionStorage.expected && document.querySelector('[aria-pressed="true"]') && location.search==='?continuous=1&playlist=demo'){clearInterval(timer);fetch('/success'+location.pathname.slice(6));return}
  const b=document.querySelector('#nico-native-shuffle-v4 button');
  if(b && b.textContent==='最初からシャッフル再生'){clearInterval(timer);b.click()}
  },50)
@@ -29,13 +73,24 @@ const server=createServer((req,res)=>{
 try{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const manifest=JSON.parse(readFileSync(new URL('./manifest.json',import.meta.url)));
- manifest.content_scripts[0].matches=['http://127.0.0.1/*'];
+ manifest.content_scripts[0].matches=manifest.content_scripts[0].matches.map(pattern=>pattern.replace('https://www.nicovideo.jp','http://127.0.0.1'));
  writeFileSync(join(dir,'manifest.json'),JSON.stringify(manifest));
  copyFileSync(new URL('./shuffle.js',import.meta.url),join(dir,'shuffle.js'));
+ const url='http://127.0.0.1:'+server.address().port+'/mylist/123';
+ const args=chrome?['--remote-debugging-pipe','--enable-unsafe-extension-debugging','about:blank']:
+   ['--disable-extensions-except='+dir,'--load-extension='+dir,url];
  child=spawn(browser,['--headless','--no-first-run','--disable-background-networking',
- '--user-data-dir='+join(dir,'profile'),'--disable-extensions-except='+dir,'--load-extension='+dir,
- 'http://127.0.0.1:'+server.address().port+'/mylist/123'], {stdio:'ignore'});
- await Promise.race([success,once(child,'exit').then(()=>{throw Error('ブラウザ終了')}),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('オン未確認')),12000)})]);
+   '--user-data-dir='+join(dir,'profile'),...args],
+   {stdio:chrome?['ignore','ignore','ignore','pipe','pipe']:'ignore'});
+ const run=async()=>{
+   if(chrome)await installAndOpen(child,dir,url);
+   await success;
+ };
+ await Promise.race([
+   run(),
+   once(child,'exit').then(()=>{throw Error('ブラウザ終了')}),
+   new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('時間切れ '+stage)),12000)})
+ ]);
  console.log('ローカル模擬ページでボタンから標準シャッフルのオンまで確認');
 }finally{
  clearTimeout(timer);
