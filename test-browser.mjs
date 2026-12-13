@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
 const chrome=process.argv[2]?.endsWith('/Google Chrome');
+const mode=process.argv.find(x=>x.startsWith('--icon='))?.split('=')[1];
 const fallback=process.argv.includes('--fallback');
 let child,timer,done;
 let stage='拡張読み込み';
@@ -45,7 +46,7 @@ const server=createServer((req,res)=>{
  const list=req.url.startsWith('/mylist/');
  if(list)stage='拡張ボタンからの遷移';
  else if(req.url.startsWith('/watch/'))stage='シャッフルのオン';
- const rows=[1,2,3].map(i=>`<a href="/watch/sm${i}">テスト動画${i}</a>`).join(' ');
+ const rows=[1,2,3].map(i=>`<a href="/watch/sm${i}"><img alt="">テスト動画${i}</a>`).join(' ');
  res.end(`<!doctype html><main><h1>テスト一覧</h1>${rows}
  ${list&&fallback?'<button onclick="location.href=\'/watch/sm1?continuous=1&playlist=demo\'">連続再生</button>':list?'<a href="/watch/sm1?continuous=1&playlist=demo">連続再生</a>':
  '<span>マイリスト 3件</span><button aria-pressed="false" onclick="this.setAttribute(\'aria-pressed\',\'true\')">シャッフル</button>'}</main>
@@ -63,8 +64,28 @@ const server=createServer((req,res)=>{
    }
    sessionStorage.expected=request.pick;
  }
+ let verified=()=>document.querySelector('[aria-pressed="true"]');
+ if(!${list} && ${!!mode}){
+   const mode=${JSON.stringify(mode)};
+   const b=document.querySelector('button');
+   b.removeAttribute('aria-pressed');
+   b.innerHTML='<svg width="24" height="24"></svg>';
+   const tip=document.createElement('div');
+   tip.role='tooltip';
+   let on=mode==='on', clicks=0, finished=false;
+   function render(){
+     tip.textContent=mode==='unknown'?'シャッフル':on?'リストのシャッフルを解除':'リストをシャッフル';
+     document.body.append(tip);
+     const r=b.getBoundingClientRect();
+     tip.style.cssText='position:fixed;top:'+(r.bottom+5)+'px;left:'+r.left+'px;transform:translateX(calc(-50% + 12px))';
+   }
+   b.onmouseenter=()=>setTimeout(render,150);
+   b.onmouseleave=()=>{tip.remove();finished=true};
+   b.onclick=()=>{clicks++;on=!on;render()};
+   verified=()=>finished && clicks===(mode==='off'?1:0) && (mode==='unknown'?document.body.innerText.includes('シャッフルがオンか確認できません'):on&&!document.body.innerText.includes('シャッフルがオンか確認できません'));
+ }
  const timer=setInterval(()=>{
- if(location.pathname==='/watch/'+sessionStorage.expected && document.querySelector('[aria-pressed="true"]') && location.search==='?continuous=1&playlist=demo'){clearInterval(timer);fetch('/success'+location.pathname.slice(6));return}
+ if(location.pathname==='/watch/'+sessionStorage.expected && verified() && location.search==='?continuous=1&playlist=demo'){clearInterval(timer);fetch('/success'+location.pathname.slice(6));return}
  const b=document.querySelector('#nico-native-shuffle-v4 button');
  if(b && b.textContent==='最初からシャッフル再生'){clearInterval(timer);b.click()}
  },50)
@@ -91,7 +112,7 @@ try{
    once(child,'exit').then(()=>{throw Error('ブラウザ終了')}),
    new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('時間切れ '+stage)),12000)})
  ]);
- console.log('ローカル模擬ページでボタンから標準シャッフルのオンまで確認');
+ console.log('模擬試験合格',mode||'aria-pressed');
 }finally{
  clearTimeout(timer);
  if(child?.pid && child.exitCode===null && !child.signalCode){

@@ -9,7 +9,13 @@ const clean=x=>(x||'').replace(/\s+/g,'').trim();
 const visible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible'&&!e.closest('[hidden],[aria-hidden="true"]');
 const usable=e=>visible(e)&&!e.closest('[disabled],[aria-disabled="true"]');
 const playbackControl=e=>visible(e)&&!e.matches(':disabled,[aria-disabled="true"]');
-const labels=e=>[e.innerText,...['title','aria-label','data-tooltip-content'].map(k=>e.getAttribute(k)),e.querySelector('svg title')?.textContent].map(clean);
+function hints(e){
+  const ids=['aria-describedby','aria-labelledby'].flatMap(k=>(e.getAttribute(k)||'').split(/\s+/)).filter(Boolean);
+  return [...ids.map(id=>document.getElementById(id)?.textContent),
+    ...['data-tooltip','data-tip','data-title','data-tippy-content','aria-description'].map(k=>e.getAttribute(k)),
+    e.parentElement?.childElementCount===1?e.parentElement.getAttribute?.('title'):null];
+}
+const labels=e=>[e.innerText,...hints(e),...['title','aria-label','data-tooltip-content'].map(k=>e.getAttribute(k)),e.querySelector('svg title')?.textContent].map(clean);
 const titleText=e=>[e.innerText,e.getAttribute('title'),e.getAttribute('aria-label'),e.querySelector('img')?.getAttribute('alt')].map(clean).filter(x=>x.length>=4);
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function waitFor(find,ms){
@@ -47,7 +53,54 @@ function state(el){
   const ls=labels(el);
   if(ls.some(x=>/(?:を)?(?:解除|停止)(?:する)?$|(?:オフ|無効)にする$|^disable/i.test(x)))return true;
   if(ls.some(x=>/(?:オン|有効)にする$|^enable/i.test(x)))return false;
+  return listAction(ls);
+}
+function listAction(texts){
+  if(texts.some(x=>/^リストのシャッフルを解除(する)?$/.test(x)))return true;
+  if(texts.some(x=>/^リストをシャッフル(する)?$|^リストのシャッフルを有効にする$/.test(x)))return false;
   return null;
+}
+// Some icon buttons only expose their action while hovered.
+async function inspectIcons(panel,current){
+  const icons=[...panel.querySelectorAll('button,[role="button"],[role="switch"]')]
+    .filter(e=>playbackControl(e)&&!e.closest('a[href]')&&e.querySelector('svg')&&!clean(e.innerText)).slice(0,6);
+  for(const el of icons){
+    if(watchId()!==current||!el.isConnected)return false;
+    const hover=on=>{
+      for(const type of (on?['pointerover','pointerenter','mouseover','mouseenter']:['pointerout','pointerleave','mouseout','mouseleave'])){
+        const EventClass=type.startsWith('pointer')?PointerEvent:MouseEvent;
+        el.dispatchEvent(new EventClass(type,{bubbles:!/(enter|leave)$/.test(type),pointerType:'mouse'}));
+      }
+    };
+    const read=()=>{
+      const named=binding(panel);
+      if(named===el&&state(el)!==null)return state(el);
+      // Only accept a native tooltip immediately above/below this icon.
+      const r=el.getBoundingClientRect();
+      const tips=[...document.querySelectorAll('[role="tooltip"],[data-part="content"],[data-tippy-content],body > div')]
+        .filter(t=>visible(t)&&t.textContent.length<40).filter(t=>{
+          const b=t.getBoundingClientRect();
+          return Math.abs(b.left+b.width/2-r.left-r.width/2)<32 &&
+            Math.min(Math.abs(b.bottom-r.top),Math.abs(b.top-r.bottom))<24;
+        });
+      return listAction(tips.map(t=>clean(t.textContent)));
+    };
+    const before=read();
+    if(before!==null)continue;
+    try{
+      hover(true);
+      const result=await waitFor(()=>{
+        const value=read();
+        return value===null?null:{value};
+      },800);
+      if(!result)continue;
+      if(result.value)return true;
+      if(watchId()!==current||!el.isConnected||!playbackControl(el)||read()!==false)return false;
+      el.click();
+      return !!(await waitFor(()=>read()===true,1500));
+    }finally{hover(false);}
+  }
+  return false;
 }
 function choices(panel,rows){
   const allowed=new Map(rows.map(x=>[x.id,x.titles]));
@@ -163,8 +216,15 @@ async function watch(){
   const found=await waitFor(()=>watchId()===current&&panelFor(req),10000);
   clear(req);
   if(!found){notice('ニコニコのマイリスト欄を特定できませんでした。右側の標準の操作で続けてください。');return;}
-  let shuffle=binding(found.panel);
-  if(state(shuffle)===false){
+  let confirmed=false, inspected=false;
+  if(state(binding(found.panel))===null){
+    await waitFor(()=>state(binding(found.panel))!==null,600);
+    if(watchId()!==current)return;
+    if(state(binding(found.panel))===null){inspected=true;confirmed=await inspectIcons(found.panel,current);}
+  }
+  if(watchId()!==current)return;
+  const shuffle=binding(found.panel);
+  if(!inspected&&state(shuffle)===false){
     shuffle.click();
     await waitFor(()=>state(binding(found.panel))===true,1300);
   }
@@ -178,7 +238,7 @@ async function watch(){
     item.el.click();
     return true;
   }
-  if(state(binding(found.panel))===true){
+  if(confirmed||state(binding(found.panel))===true){
     if(!pick())notice('マイリスト欄から次に再生する動画を選べませんでした。');
   }else {
     const selected=pick();

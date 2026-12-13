@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ニコニコ 最初からシャッフル再生",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "ニコニコ標準のマイリストを保ったままランダムな1本目を開きます。",
   "content_scripts": [
     {
