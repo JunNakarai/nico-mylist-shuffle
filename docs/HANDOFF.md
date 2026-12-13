@@ -43,7 +43,7 @@ cd nico-dev
 git remote remove origin
 git fsck --full
 git log -1 --oneline v0.4.0
-node test-fixture.mjs
+node tests/test-fixture.mjs
 ```
 
 公開前に上記の実サイト条件を満たし、権限・保存期間・プライバシー説明・ライセンスを確認。配布物は manifest.json と shuffle.js に限定し、例示・履歴・画像に個人情報や私用 URL がないか点検する。公開や提出は別途判断。

@@ -93,10 +93,10 @@ const server=createServer((req,res)=>{
 });
 try{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const manifest=JSON.parse(readFileSync(new URL('./manifest.json',import.meta.url)));
+ const manifest=JSON.parse(readFileSync(new URL('../extension/manifest.json',import.meta.url)));
  manifest.content_scripts[0].matches=manifest.content_scripts[0].matches.map(pattern=>pattern.replace('https://www.nicovideo.jp','http://127.0.0.1'));
  writeFileSync(join(dir,'manifest.json'),JSON.stringify(manifest));
- copyFileSync(new URL('./shuffle.js',import.meta.url),join(dir,'shuffle.js'));
+ copyFileSync(new URL('../extension/shuffle.js',import.meta.url),join(dir,'shuffle.js'));
  const url='http://127.0.0.1:'+server.address().port+'/mylist/123';
  const args=chrome?['--remote-debugging-pipe','--enable-unsafe-extension-debugging','about:blank']:
    ['--disable-extensions-except='+dir,'--load-extension='+dir,url];

@@ -1,5 +1,5 @@
 import {readFile} from 'node:fs/promises';
-const CODE=await readFile(new URL('./shuffle.js',import.meta.url),'utf8');
+const CODE=await readFile(new URL('../extension/shuffle.js',import.meta.url),'utf8');
 
 async function check(useNativeLink,newTab,random,index,count=3,initial=false){
  const clicks=[];

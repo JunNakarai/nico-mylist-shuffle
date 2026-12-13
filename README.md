@@ -4,7 +4,7 @@
 
 ## 使い方
 
-拡張管理画面で開発者モードを有効にし、「パッケージ化されていない拡張機能を読み込む」でこのディレクトリを指定する。更新後は拡張とマイリストのページを再読み込みする。
+拡張管理画面で開発者モードを有効にし、「パッケージ化されていない拡張機能を読み込む」でリポジトリ内の `extension/` フォルダを指定する。更新後は拡張とマイリストのページを再読み込みする。
 
 動画が2本以上あるマイリストを開き、「連続再生」の隣の「最初からシャッフル再生」を押す。視聴画面でマイリスト名と交差矢印のオン表示を確認する。先頭が当たる場合もある。
 
@@ -17,21 +17,21 @@
 Node.js 23.11.0 で確認。追加パッケージ不要。リポジトリ直下で実行する。
 
 ```sh
-node --check shuffle.js
-node test-fixture.mjs
-node test-browser.mjs
-node test-browser.mjs --fallback
+node --check extension/shuffle.js
+node tests/test-fixture.mjs
+node tests/test-browser.mjs
+node tests/test-browser.mjs --fallback
 # Google Chrome
-node test-browser.mjs '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-node test-browser.mjs '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --fallback
+node tests/test-browser.mjs '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+node tests/test-browser.mjs '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --fallback
 ```
 
 最初の2つはブラウザ不要。ブラウザ試験は一時プロファイルで起動し、コピーした manifest の対象だけをループバックに変更する。模擬ページが拡張ボタンを押し、連続再生パラメータとオン状態を確認する。既定は直接経路、--fallback は標準連続再生からの選択。抽選結果と視聴位置の一致も検査する。Chrome は一時プロファイル専用の開発者向けパイプで読み込む。実サイトへのアクセスや動画再生は行わない。
 
-[設計・検証記録・移行と公開の手順](HANDOFF.md)
+[設計・検証記録・移行と公開の手順](docs/HANDOFF.md)
 
 ### 0.4.2 の交差矢印の確認
 
 標準の状態属性に加え、ボタンに関連付けられた説明と、アイコンにカーソルを合わせたときの説明を調べる。オフと判定できれば1回押し、オンまたは不明なら押さない。実サイトのオフ時の表示は未確認。
 
-`node test-browser.mjs --icon=off` でオフからの切替を模擬する。`--icon=on` はオンの維持、`--icon=unknown` は操作せず警告することを確認する。
+`node tests/test-browser.mjs --icon=off` でオフからの切替を模擬する。`--icon=on` はオンの維持、`--icon=unknown` は操作せず警告することを確認する。
