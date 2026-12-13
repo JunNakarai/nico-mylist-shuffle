@@ -97,7 +97,7 @@ function nativeStartLink(seq, picks){
   }catch{return null;}
 }
 function planNative(req){
-  const candidates=req.rows.filter(row=>row.id!==req.seed);
+  const candidates=req.rows;
   return { ...req, pick:choose(candidates)?.id||null };
 }
 
@@ -171,7 +171,7 @@ async function watch(){
   function pick(){
     if(watchId()!==current||!found.panel.isConnected)return false;
     const items=choices(found.panel,req.rows);
-    if(req.direct&&current===req.pick)return true;
+    if(current===req.pick)return true;
     if(!items.length)return false;
     // Use the native playlist row, not a constructed URL or an extension queue.
     const item=items.find(row=>row.id===req.pick)||choose(items);
