@@ -47,7 +47,7 @@ const server=createServer((req,res)=>{
  if(list)stage='拡張ボタンからの遷移';
  else if(req.url.startsWith('/watch/'))stage='シャッフルのオン';
  const rows=[1,2,3].map(i=>`<a href="/watch/sm${i}"><img alt="">テスト動画${i}</a>`).join(' ');
- res.end(`<!doctype html><main><h1>テスト一覧</h1>${rows}
+ res.end(`<!doctype html><style>main>a:last-child,main>button,main>a:has(+span){display:inline-flex;align-items:center;height:32px;box-sizing:border-box;background:white;color:#555;border:2px solid #eee;border-radius:4px;font:400 12px system-ui;padding:0 8px}</style><main><h1>テスト一覧</h1>${rows}
  ${list&&fallback?'<button onclick="location.href=\'/watch/sm1?continuous=1&playlist=demo\'">連続再生</button>':list?'<a href="/watch/sm1?continuous=1&playlist=demo">連続再生</a>':
  '<span>マイリスト 3件</span><button aria-pressed="false" onclick="this.setAttribute(\'aria-pressed\',\'true\')">シャッフル</button>'}</main>
  <script>
@@ -84,10 +84,28 @@ const server=createServer((req,res)=>{
    b.onclick=()=>{clicks++;on=!on;render()};
    verified=()=>finished && clicks===(mode==='off'?1:0) && (mode==='unknown'?document.body.innerText.includes('シャッフルがオンか確認できません'):on&&!document.body.innerText.includes('シャッフルがオンか確認できません'));
  }
+ if(${list})window.addEventListener('pageshow',()=>{
+   if(!sessionStorage.returning)return;
+   const check=setInterval(()=>{
+     const widget=document.getElementById('nico-native-shuffle-v4');
+     if(!widget?.querySelector('button'))return;
+     clearInterval(check);
+     if(widget.querySelector('[role=status]').textContent)throw Error('戻った後にメッセージが残っています');
+     fetch('/success/'+sessionStorage.expected);
+   },50);
+ });
  const timer=setInterval(()=>{
- if(location.pathname==='/watch/'+sessionStorage.expected && verified() && location.search==='?continuous=1&playlist=demo'){clearInterval(timer);fetch('/success'+location.pathname.slice(6));return}
+ if(${list} && sessionStorage.returning){clearInterval(timer);return;}
+ if(location.pathname==='/watch/'+sessionStorage.expected && verified() && location.search==='?continuous=1&playlist=demo'){clearInterval(timer);sessionStorage.returning='1';history.back();return}
  const b=document.querySelector('#nico-native-shuffle-v4 button');
- if(b && b.textContent==='最初からシャッフル再生'){clearInterval(timer);b.click()}
+ if(b && b.textContent==='シャッフル再生'){
+   clearInterval(timer);
+   const seq=b.parentElement.previousElementSibling;
+   const a=getComputedStyle(seq), c=getComputedStyle(b);
+   if(!b.querySelector('svg')||['height','fontSize','fontWeight','backgroundColor','border','color','borderRadius'].some(k=>a[k]!==c[k]))throw Error('ボタンの外観不一致');
+   b.click();
+   if(b.parentElement.querySelector('[role=status]').textContent)throw Error('再生開始時の不要なメッセージ');
+ }
  },50)
  </script>`);
 });
@@ -123,5 +141,5 @@ try{
    clearTimeout(limit);
  }
  server.close();
- rmSync(dir,{recursive:true,force:true});
+ rmSync(dir,{recursive:true,force:true,maxRetries:5});
 }
