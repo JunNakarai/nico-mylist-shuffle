@@ -178,13 +178,42 @@ const button=(text,click)=>{
   b.style.cssText='background:#583a98;color:#fff;border:0;padding:7px 12px;border-radius:6px;font:700 13px system-ui;cursor:pointer;margin:3px';
   b.addEventListener('click',click);return b;
 };
+function shuffleButton(seq,click){
+  const b=document.createElement('button');
+  b.type='button';
+  b.title='最初からシャッフル再生';
+  b.addEventListener('click',click);
+  // Read visual properties only. Keep the native link and its actions separate.
+  const style=getComputedStyle(seq);
+  const label=getComputedStyle([...seq.querySelectorAll('span')].find(e=>clean(e.innerText)==='連続再生')||seq);
+  b.style.cssText='display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;gap:6px;margin:0;white-space:nowrap;cursor:pointer;width:auto;vertical-align:middle';
+  for(const key of ['backgroundColor','border','borderRadius','boxShadow','padding']){
+    b.style[key]=style[key];
+  }
+  for(const key of ['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','color']){
+    b.style[key]=label[key];
+  }
+  b.style.height=seq.getBoundingClientRect().height+'px';
+  const svg=name=>document.createElementNS('http://www.w3.org/2000/svg',name);
+  const icon=svg('svg'),path=svg('path');
+  icon.setAttribute('viewBox','0 0 24 24');
+  icon.setAttribute('aria-hidden','true');
+  icon.style.cssText='width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round';
+  path.setAttribute('d','M3 6h2c2 0 3 1 4 3m6 6c1 2 2 3 4 3h2m-3-3 3 3-3 3M3 18h2c6 0 8-12 14-12h2m-3-3 3 3-3 3');
+  icon.append(path);
+  b.append(icon,'シャッフル再生');
+  return b;
+}
 function list(){
   if(document.getElementById(WIDGET))return;
   const seq=exactlyOne([...root().querySelectorAll(control)].filter(e=>playbackControl(e)&&labels(e).includes('連続再生')));
   if(!seq)return;
   const box=document.createElement('span');box.id=WIDGET;
   const note=document.createElement('span');note.setAttribute('role','status');
-  box.append(button('最初からシャッフル再生',()=>{
+  const gap=parseFloat(getComputedStyle(seq.parentElement).columnGap)||0;
+  box.style.cssText='display:inline-flex;align-items:center;vertical-align:middle';
+  box.style.marginLeft=Math.max(0,8-gap-(parseFloat(getComputedStyle(seq).marginRight)||0))+'px';
+  box.append(shuffleButton(seq,()=>{
     const rows=sourceEntries(root());
     if(rows.length<2){note.textContent='一覧から動画を2本以上確認できません。';return;}
     let name='';
@@ -196,9 +225,15 @@ function list(){
     const direct=nativeStartLink(seq,rows.filter(r=>r.id===req.pick));
     try{remember({...req,direct:!!direct});}
     catch{note.textContent='再生の準備を保存できません。';return;}
-    note.textContent='標準の連続再生を準備中…';
+    note.textContent='';
     if(direct)location.assign(direct);else seq.click();
   }),note);
+  const interaction=document.createElement('style');
+  interaction.textContent=`span#${WIDGET} > button:is(:hover,:focus-visible) {
+    background-color: #505050 !important;
+    color: #fff !important;
+  }`;
+  box.appendChild(interaction);
   seq.after(box);
 }
 function notice(text,onPick){
